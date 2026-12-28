@@ -95,7 +95,8 @@ enum Snapshot {
                 ("history-200", AnyView(AccessPane(previewProfiles: [], previewGrants: [], previewSSHTrusts: [], previewAlways: [], previewHistory: history, previewShowsHistory: true)), CGSize(width: 960, height: 760)),
                 ("notch-collapsed", AnyView(NotchPreview(expanded: false, notch: true, real: real)), CGSize(width: 620, height: 380)),
                 ("notch-expanded", AnyView(NotchPreview(expanded: true, notch: true, real: real)), CGSize(width: 620, height: 380)),
-                ("notch-request", AnyView(NotchPreview(expanded: true, notch: true, real: real, request: true)), CGSize(width: 620, height: 380)),
+                ("notch-request", AnyView(NotchPreview(expanded: true, notch: true, real: real, request: true)), CGSize(width: 760, height: 380)),
+                ("notch-request-until-lock", AnyView(NotchPreview(expanded: true, notch: true, real: real, request: true, leadsWithUntilLock: true)), CGSize(width: 760, height: 380)),
                 ("notch-capsule", AnyView(NotchPreview(expanded: false, notch: false, real: real)), CGSize(width: 620, height: 380)),
                 ("history-compact", AnyView(AccessPane(previewProfiles: [], previewGrants: [], previewSSHTrusts: [], previewAlways: [], previewHistory: history, previewShowsHistory: true)), CGSize(width: 440, height: 800))
             ]
@@ -2621,6 +2622,7 @@ private struct NotchPreview: View {
     let notch: Bool
     let real: [SecretsProfile]
     var request = false
+    var leadsWithUntilLock = false
     @State private var state = NotchStatusState()
 
     var body: some View {
@@ -2641,7 +2643,7 @@ private struct NotchPreview: View {
             if request {
                 state.request = NotchRequest(id: UUID(), kind: .ssh, symbol: "key.fill", title: "Terminal",
                                              subtitle: "wants to sign with GitHub development", detail: "git",
-                                             deadline: .now.addingTimeInterval(42), waiting: 2) { _ in }
+                                             deadline: .now.addingTimeInterval(42), waiting: 2, leadsWithUntilLock: leadsWithUntilLock) { _ in }
             }
         }
     }
