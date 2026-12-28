@@ -117,6 +117,11 @@
     "savedTo": "已儲存到 $1。",
     "toAccount": "儲存到 $1",
     "chooseAccount": "儲存到帳號",
+    "folder": "資料夾：$1",
+    "noFolder": "無資料夾",
+    "chooseFolder": "儲存到資料夾",
+    "folderUnavailable": "此資料夾已無法使用，請選擇其他資料夾。",
+    "accountUnavailable": "此帳號目前無法使用，請解鎖或選擇其他帳號。",
     "updated": "密碼已更新。"
   }
 }

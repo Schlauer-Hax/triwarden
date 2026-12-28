@@ -117,6 +117,11 @@
     "savedTo": "$1 に保存しました。",
     "toAccount": "保存先: $1",
     "chooseAccount": "保存先のアカウント",
+    "folder": "フォルダ: $1",
+    "noFolder": "フォルダなし",
+    "chooseFolder": "保存先のフォルダ",
+    "folderUnavailable": "このフォルダは利用できません。別のフォルダを選択してください。",
+    "accountUnavailable": "このアカウントは利用できません。ロックを解除するか、別のアカウントを選択してください。",
     "updated": "パスワードを更新しました。"
   }
 }
