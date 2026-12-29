@@ -117,6 +117,11 @@
     "savedTo": "已保存到 $1。",
     "toAccount": "保存到 $1",
     "chooseAccount": "保存到账户",
+    "folder": "文件夹：$1",
+    "noFolder": "无文件夹",
+    "chooseFolder": "保存到文件夹",
+    "folderUnavailable": "此文件夹已不可用，请选择其他文件夹。",
+    "accountUnavailable": "此账户暂时不可用，请解锁或选择其他账户。",
     "updated": "密码已更新。"
   }
 }
