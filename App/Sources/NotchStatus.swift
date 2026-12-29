@@ -57,7 +57,8 @@ struct NotchGeometry: Equatable {
     var height: CGFloat
     var hasNotch: Bool
 
-    static let wing: CGFloat = 64
+    /// Space on each side of what the closed status shows beside the camera housing.
+    static let wingPadding: CGFloat = 8
     static let expandedWidth: CGFloat = 440
     static let rowHeight: CGFloat = 48
     static let heroHeight: CGFloat = 104
@@ -75,14 +76,15 @@ struct NotchGeometry: Equatable {
         return .init(notchWidth: 0, height: 32, hasNotch: false)
     }
 
-    var collapsed: CGSize {
-        hasNotch ? CGSize(width: notchWidth + Self.wing * 2 + Self.shoulder * 2, height: height)
+    /// Only as wide as what it shows, with both sides of the camera housing equal so the shape stays centred on it.
+    func collapsed(_ wings: NotchWings) -> CGSize {
+        hasNotch ? CGSize(width: notchWidth + wings.side * 2 + Self.shoulder * 2, height: height)
                  : CGSize(width: 212, height: height)
     }
 
     /// Wide enough for the buttons in the app's language: they don't shrink, and German or French ones need more room.
     @MainActor var request: CGSize {
-        CGSize(width: max(collapsed.width, Self.expandedWidth, NotchRequestCard.minWidth + Self.expandedShoulder * 2),
+        CGSize(width: max(Self.expandedWidth, NotchRequestCard.minWidth + Self.expandedShoulder * 2),
                height: height + 132)
     }
 
@@ -90,9 +92,17 @@ struct NotchGeometry: Equatable {
         // The soonest approval is the hero; the rest sit in a list under it.
         let others = max(0, rows - 1)
         let listed = min(others, Self.maxRows - 1) + (others > Self.maxRows - 1 ? 1 : 0)
-        return CGSize(width: max(collapsed.width, Self.expandedWidth),
+        return CGSize(width: Self.expandedWidth,
                       height: height + Self.heroHeight + CGFloat(listed) * Self.rowHeight + (listed > 0 ? 10 : 0) + Self.footerHeight)
     }
+}
+
+/// How much room the closed status needs on each side of the camera housing, measured from its content.
+struct NotchWings: Equatable {
+    var leading: CGFloat = 0
+    var trailing: CGFloat = 0
+    /// Both sides take the wider one's width.
+    var side: CGFloat { max(leading, trailing) }
 }
 
 /// Another app that keeps its own window over the notch (NotchNook, Boring Notch and the like). Settings reads it
@@ -158,6 +168,7 @@ final class NotchStatusState {
     var items: [NotchAccessItem] = []
     var expanded = false
     var geometry = NotchGeometry(notchWidth: 200, height: 32, hasNotch: true)
+    var wings = NotchWings()
     /// Which edge the capsule grows from, so a corner placement opens away from the screen edge.
     var alignment: HorizontalAlignment = .center
     /// False while growing out of the notch and while shrinking back into it.
@@ -444,7 +455,7 @@ final class NotchStatusController {
     /// instead of the window jumping. Clicks outside the visible shape pass through to whatever is underneath.
     private var canvas: CGSize {
         let g = state.geometry
-        let largest = [g.collapsed, g.expanded(rows: state.items.count), state.request != nil ? g.request : .zero]
+        let largest = [g.collapsed(state.wings), g.expanded(rows: state.items.count), state.request != nil ? g.request : .zero]
         return CGSize(width: largest.map(\.width).max() ?? 0, height: (largest.map(\.height).max() ?? 0) + 30)
     }
 
@@ -496,7 +507,7 @@ final class NotchStatusController {
                 if state.expanded { state.expanded = false; resize(animated: false) }
                 state.geometry = .init(notchWidth: 0, height: 32, hasNotch: false)
                 state.alignment = .center
-                let size = state.geometry.collapsed
+                let size = state.geometry.collapsed(state.wings)
                 panel.setFrame(NSRect(x: mouse.x - size.width / 2, y: panel.frame.maxY - size.height, width: size.width, height: size.height), display: true)
                 dragStart = (mouse, CGPoint(x: panel.frame.midX, y: panel.frame.maxY))
             }
@@ -625,7 +636,7 @@ final class NotchStatusController {
     /// The visible shape, in the hosting view's coordinates (origin bottom-left).
     private func hitRect() -> CGRect {
         let g = state.geometry
-        let size = state.request != nil ? g.request : state.expanded ? g.expanded(rows: state.items.count) : g.collapsed
+        let size = state.request != nil ? g.request : state.expanded ? g.expanded(rows: state.items.count) : g.collapsed(state.wings)
         let canvas = canvas
         let x: CGFloat = switch state.alignment {
         case .leading: 0
@@ -699,7 +710,7 @@ struct NotchStatusView: View {
                                      : CGSize(width: 44, height: 10)
         }
         if state.request != nil { return geometry.request }
-        return state.expanded ? geometry.expanded(rows: state.items.count) : geometry.collapsed
+        return state.expanded ? geometry.expanded(rows: state.items.count) : geometry.collapsed(state.wings)
     }
     private var bottomRadius: CGFloat { state.expanded ? 36 : geometry.hasNotch ? 10 : geometry.height / 2 }
     private var shoulder: CGFloat { state.expanded ? NotchGeometry.expandedShoulder : NotchGeometry.shoulder }
@@ -742,6 +753,7 @@ struct NotchStatusView: View {
         .animation(spring, value: state.expanded)
         .animation(spring, value: state.present)
         .animation(spring, value: state.items.map(\.id))
+        .animation(spring, value: state.wings)
         .animation(spring, value: state.request?.id)
         .animation(spring, value: state.request?.busy)
     }
@@ -755,7 +767,7 @@ struct NotchStatusView: View {
 
     /// What has access on the left, how long on the right, the camera in between.
     private var band: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 0) {
             HStack(spacing: 6) {
                 glyph(state.items.first, size: 20)
                 if state.items.count > 1 {
@@ -764,14 +776,20 @@ struct NotchStatusView: View {
                         .contentTransition(.numericText())
                 }
             }
-            if geometry.hasNotch { Spacer(minLength: geometry.notchWidth) } else {
+            .fixedSize().padding(.horizontal, NotchGeometry.wingPadding)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { state.wings.leading = $0 }
+            .frame(width: geometry.hasNotch ? state.wings.side : nil, alignment: .leading)
+            if geometry.hasNotch { Color.clear.frame(width: geometry.notchWidth) } else {
                 Text(verbatim: state.items.first?.title ?? "").font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white).lineLimit(1)
-                Spacer(minLength: 4)
+                Spacer(minLength: 0)
             }
-            countdown(state.items.first, ring: 18)
+            // At least as wide as the glyph opposite, so a lone lock sits as far from its edge.
+            countdown(state.items.first, ring: 18).frame(minWidth: 20)
+                .fixedSize().padding(.horizontal, NotchGeometry.wingPadding)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { state.wings.trailing = $0 }
+                .frame(width: geometry.hasNotch ? state.wings.side : nil, alignment: .trailing)
         }
-        .padding(.leading, geometry.hasNotch ? 14 : 8).padding(.trailing, geometry.hasNotch ? 12 : 8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(state.items.count == 1 ? "1 app or tool has temporary access" : "\(state.items.count) apps or tools have temporary access"))
         .accessibilityAddTraits(.isButton)
