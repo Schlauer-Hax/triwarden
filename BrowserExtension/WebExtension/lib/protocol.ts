@@ -15,7 +15,7 @@ export type Row = {
   exact?: boolean;
   /** The login also holds a passkey. The extension still fills its password: passkey sign-in is the app's. */
   passkey?: boolean;
-  /** `pending`: the account Save writes to, named only when more than one is unlocked. */
+  /** `pending`: the account Save writes to, named only when more than one is configured. */
   account?: string;
   /** `match` / `pending`: the login is a "Sign in with <provider>" login, not a password (canonical id: `google`, `apple`, …). */
   provider?: string;
@@ -49,8 +49,12 @@ export type Reply = {
   autoShow?: boolean;
   /** `match`: this app answers `search` (the extension updates separately, and an older app doesn't). */
   canSearch?: boolean;
-  /** `pending`: the unlocked accounts a new login can go to (`id`, `name` = email), only when there is more than one. */
+  /** `pending`: the app supports "folders" for this account and saving a new login to a folder. */
+  canChooseFolder?: boolean;
+  /** `pending`: the unlocked accounts a new login can go to (`id`, `name` = email). */
   accounts?: Row[];
+  /** `pending`: the app understands "shown" without treating it as Not Now. */
+  canReportShown?: boolean;
   username?: string;
   password?: string;
   /** `fill` only: the current one-time code, how many seconds it has left, and its period. */
@@ -64,7 +68,7 @@ export type Reply = {
 } & GeneratorOptions;
 
 /** `pending`: logins waiting to be saved for this site (rows: `name` = login it updates, `detail` = username); with
- *  `query` (a row id) answers it, `field: 'save'` saves, anything else is Not Now. */
+ *  `query` (a row id) with "save" or "never" answers it. "shown" acknowledges the card when canReportShown is set. */
 // `search`: logins for any site, by `query`. `remember`: add this site to the login a `fill` + `remember` was approved for.
 export type Command = 'match' | 'fill' | 'save' | 'copy' | 'generate' | 'pending' | 'search' | 'remember';
 export const COMMANDS: ReadonlySet<string> = new Set<Command>([
@@ -74,8 +78,10 @@ export const COMMANDS: ReadonlySet<string> = new Set<Command>([
 export type Request = {
   command: Command;
   query?: string;
-  /** `pending` Save: the unlocked account (an `accounts` id) to save a new login to. */
+  /** `pending` Save or folders: the unlocked account (an `accounts` id) to save a new login to. */
   account?: string;
+  /** `pending` Save: the personal folder to save a new login to, omitted for No Folder. */
+  folder?: string;
   username?: string;
   password?: string;
   /** `save`: the old password on a change-password form (current, new, confirm). It names the login to update. */
