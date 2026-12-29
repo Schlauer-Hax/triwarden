@@ -111,6 +111,11 @@
     "savedTo": "In $1 gespeichert.",
     "toAccount": "Wird in $1 gespeichert",
     "chooseAccount": "In Konto speichern",
+    "folder": "Ordner: $1",
+    "noFolder": "Kein Ordner",
+    "chooseFolder": "In Ordner speichern",
+    "folderUnavailable": "Dieser Ordner ist nicht mehr verfügbar. Wähle einen anderen Ordner.",
+    "accountUnavailable": "Dieses Konto ist nicht verfügbar. Entsperre es oder wähle ein anderes Konto.",
     "updated": "Passwort aktualisiert."
   }
 }

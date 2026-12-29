@@ -66,6 +66,7 @@ struct NotchGeometry: Equatable {
     static let maxRows = 4
     /// The concave flare where the shape meets the screen's top edge.
     static let shoulder: CGFloat = 8
+    static let expandedShoulder: CGFloat = 14
 
     static func of(_ screen: NSScreen) -> NotchGeometry {
         let top = screen.safeAreaInsets.top
@@ -81,7 +82,11 @@ struct NotchGeometry: Equatable {
                  : CGSize(width: 212, height: height)
     }
 
-    var request: CGSize { CGSize(width: Self.expandedWidth, height: height + 132) }
+    /// Wide enough for the buttons in the app's language: they don't shrink, and German or French ones need more room.
+    @MainActor var request: CGSize {
+        CGSize(width: max(Self.expandedWidth, NotchRequestCard.minWidth + Self.expandedShoulder * 2),
+               height: height + 132)
+    }
 
     func expanded(rows: Int) -> CGSize {
         // The soonest approval is the hero; the rest sit in a list under it.
@@ -213,7 +218,7 @@ final class NotchStatusController {
 
     /// A sample SSH request; any answer just clears it.
     func showRequestDemo() {
-        present(NotchRequest(id: UUID(), kind: .ssh, symbol: "key.fill", title: "Terminal", subtitle: "wants to sign with GitHub development",
+        present(NotchRequest(id: UUID(), kind: .ssh, symbol: "key.fill", title: "Terminal", subtitle: String(localized: "wants to sign with \("GitHub development")"),
                              detail: "git", deadline: .now.addingTimeInterval(60), waiting: 2) { [weak self] _ in self?.clearRequest(.ssh) })
     }
     #endif
@@ -708,7 +713,7 @@ struct NotchStatusView: View {
         return state.expanded ? geometry.expanded(rows: state.items.count) : geometry.collapsed(state.wings)
     }
     private var bottomRadius: CGFloat { state.expanded ? 36 : geometry.hasNotch ? 10 : geometry.height / 2 }
-    private var shoulder: CGFloat { state.expanded ? 14 : NotchGeometry.shoulder }
+    private var shoulder: CGFloat { state.expanded ? NotchGeometry.expandedShoulder : NotchGeometry.shoulder }
     /// One spring for size, corners and content, so they move as one. Interruptible: reversing mid-way carries
     /// the current velocity instead of restarting.
     private var spring: Animation { .interpolatingSpring(mass: 1, stiffness: 260, damping: 26) }
@@ -998,6 +1003,9 @@ private struct NotchEndButton: View {
 private struct NotchRequestCard: View {
     let request: NotchRequest
 
+    private static let padding: CGFloat = 22
+    static var minWidth: CGFloat { NotchRequestButtons.width + padding * 2 }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 12) {
@@ -1023,22 +1031,10 @@ private struct NotchRequestCard: View {
                     Text("Confirm with Touch ID or your password…").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.75))
                 }.frame(height: 30)
             } else {
-                HStack(spacing: 6) {
-                    pill("Deny", style: .quiet) { request.choose(.deny) }.keyboardShortcut(.cancelAction)
-                    pill("Details…", style: .text) { request.choose(.review) }
-                    Spacer(minLength: 4)
-                    pill("10 min", style: .quiet) { request.choose(.tenMinutes) }
-                    if request.leadsWithUntilLock {
-                        pill("Once", style: .quiet) { request.choose(.once) }
-                        pill("Until Lock", style: .primary) { request.choose(.untilLock) }.keyboardShortcut(.defaultAction)
-                    } else {
-                        pill("Until Lock", style: .quiet) { request.choose(.untilLock) }
-                        pill("Allow Once", style: .primary) { request.choose(.once) }.keyboardShortcut(.defaultAction)
-                    }
-                }
+                NotchRequestButtons(leadsWithUntilLock: request.leadsWithUntilLock, choose: request.choose)
             }
         }
-        .padding(.horizontal, 22).padding(.bottom, 18).padding(.top, 4)
+        .padding(.horizontal, Self.padding).padding(.bottom, 18).padding(.top, 4)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: request.title + ", " + request.subtitle))
     }
@@ -1057,6 +1053,32 @@ private struct NotchRequestCard: View {
                         .rotationEffect(.degrees(-90))
                 }.frame(width: 16, height: 16)
             }.animation(.linear(duration: 1), value: left)
+        }
+    }
+}
+
+private struct NotchRequestButtons: View {
+    let leadsWithUntilLock: Bool
+    let choose: (NotchRequest.Choice) -> Void
+
+    /// The wider of the two button rows. Changing the app's language relaunches it, so measuring once is enough.
+    static let width: CGFloat = [false, true].map {
+        NSHostingView(rootView: NotchRequestButtons(leadsWithUntilLock: $0) { _ in }).fittingSize.width.rounded(.up)
+    }.max() ?? 0
+
+    var body: some View {
+        HStack(spacing: 6) {
+            pill("Deny", style: .quiet) { choose(.deny) }.keyboardShortcut(.cancelAction)
+            pill("Details…", style: .text) { choose(.review) }
+            Spacer(minLength: 4)
+            pill("10 min", style: .quiet) { choose(.tenMinutes) }
+            if leadsWithUntilLock {
+                pill("Once", style: .quiet) { choose(.once) }
+                pill("Until Lock", style: .primary) { choose(.untilLock) }.keyboardShortcut(.defaultAction)
+            } else {
+                pill("Until Lock", style: .quiet) { choose(.untilLock) }
+                pill("Allow Once", style: .primary) { choose(.once) }.keyboardShortcut(.defaultAction)
+            }
         }
     }
 
