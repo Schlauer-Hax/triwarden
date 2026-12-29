@@ -190,6 +190,9 @@ final class NotchStatusController {
     private var demo: [NotchAccessItem] = []
     private var demoEnd: Task<Void, Never>?
 
+    /// Exercise the real panel with synthetic requests and no vault, observers or approval preferences.
+    init() {}
+
     func showDemo() {
         demo = [
             .init(source: .tool(UUID()), symbol: "sparkles", title: "Claude Code", detail: "zsh (PID 4120) · 1 key", expires: .now.addingTimeInterval(90)),
@@ -283,7 +286,10 @@ final class NotchStatusController {
     }
 
     private func refresh() {
-        guard let model else { return }
+        guard let model else {
+            if state.request == nil { hide() }
+            return
+        }
         var items = Self.enabled ? Self.items(model) : []
         #if DEBUG
         demo.removeAll { $0.expires.map { $0 <= .now } ?? false }
