@@ -182,6 +182,7 @@ struct CodesPane: View {
                     LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 16)
                 }
             }
+            .anchorPreference(key: PaneSwipeExclusions.self, value: .bounds) { [$0] }
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                 TextField("Filter", text: $query, prompt: Text("Filter codes"))
